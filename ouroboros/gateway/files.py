@@ -890,6 +890,7 @@ async def api_chat_upload_list(request: Request) -> JSONResponse:
             files.append({
                 "filename": entry.name,
                 "display_name": display_name,
+                "path": str(entry),
                 "size": int(stat.st_size),
                 "mime": mimetypes.guess_type(display_name)[0] or "application/octet-stream",
                 "modified": int(stat.st_mtime),

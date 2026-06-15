@@ -29,6 +29,7 @@ def test_chat_upload_list_returns_metadata(tmp_path, monkeypatch):
     item = payload[0]
     assert item["filename"] == stored
     assert item["display_name"] == "report.pdf"
+    assert item["path"] == str(uploads / stored)
     assert item["size"] == len(b"hello world")
     assert item["mime"] == "application/pdf"
     assert isinstance(item["modified"], int)
