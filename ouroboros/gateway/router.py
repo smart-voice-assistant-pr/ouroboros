@@ -41,6 +41,7 @@ def collect_routes(
     from ouroboros.gateway.files import (
         api_chat_upload,
         api_chat_upload_delete,
+        api_chat_upload_list,
         file_browser_routes,
     )
     from ouroboros.gateway.history import make_chat_history_endpoint, make_cost_breakdown_endpoint
@@ -97,6 +98,7 @@ def collect_routes(
         api_task_cancel,
         api_task_events,
         api_task_get,
+        api_tasks_active,
         api_tasks_create,
         api_tasks_list,
     )
@@ -192,6 +194,7 @@ def collect_routes(
         Route("/api/projects/from-task", endpoint=api_project_from_task, methods=["POST"]),
         Route("/api/tasks", endpoint=api_tasks_create, methods=["POST"]),
         Route("/api/tasks", endpoint=api_tasks_list, methods=["GET"]),
+        Route("/api/tasks/active", endpoint=api_tasks_active, methods=["GET"]),
         Route("/api/tasks/{task_id}/artifacts/{name}", endpoint=api_task_artifact, methods=["GET"]),
         Route("/api/tasks/{task_id}", endpoint=api_task_get, methods=["GET"]),
         Route("/api/tasks/{task_id}/events", endpoint=api_task_events, methods=["GET"]),
@@ -212,6 +215,7 @@ def collect_routes(
         Route("/api/chat/history", endpoint=make_chat_history_endpoint(data_dir)),
         Route("/api/logs/{name}", endpoint=api_logs_tail, methods=["GET"]),
         Route("/api/chat/upload", endpoint=api_chat_upload, methods=["POST"]),
+        Route("/api/chat/upload", endpoint=api_chat_upload_list, methods=["GET"]),
         Route("/api/chat/upload", endpoint=api_chat_upload_delete, methods=["DELETE"]),
         Route("/api/openai-compatible/models", endpoint=api_openai_compatible_models, methods=["POST"]),
         Route("/api/local-model/start", endpoint=api_local_model_start, methods=["POST"]),

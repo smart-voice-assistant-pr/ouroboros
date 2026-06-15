@@ -33,7 +33,15 @@ from ouroboros.contracts.task_contract import (
     normalize_resource_policy,
 )
 from ouroboros.outcomes import public_task_result
-from ouroboros.task_results import STATUS_SCHEDULED, list_task_results, load_task_result, validate_task_id, write_task_result
+from ouroboros.task_results import (
+    STATUS_REQUESTED,
+    STATUS_RUNNING,
+    STATUS_SCHEDULED,
+    list_task_results,
+    load_task_result,
+    validate_task_id,
+    write_task_result,
+)
 from ouroboros.task_status import (
     FINAL_STATUSES,
     effective_task_result,
@@ -50,6 +58,8 @@ from ouroboros.workspace_preflight import (
 from ouroboros.workspace_executor import normalize_executor_ref
 
 
+_ACTIVE_STATUSES = {STATUS_REQUESTED, STATUS_SCHEDULED, STATUS_RUNNING}
+_ACTIVE_TASK_FIELDS = ("task_id", "status", "ts", "result", "description", "session_id")
 _LOG_SOURCES = (
     ("progress", ("logs", "progress.jsonl")),
     ("chat", ("logs", "chat.jsonl")),
@@ -386,6 +396,18 @@ async def api_tasks_list(request: Request) -> JSONResponse:
         rows = [row for row in rows if str(row.get("status") or "").lower() in wanted]
     rows.sort(key=lambda item: str(item.get("ts") or ""), reverse=True)
     return JSONResponse({"tasks": rows[:limit], "queue": _queue_snapshot(drive_root)})
+
+
+async def api_tasks_active(request: Request) -> JSONResponse:
+    """GET /api/tasks/active — list in-flight tasks (requested/scheduled/running)."""
+
+    limit = max(1, min(coerce_int(request.query_params.get("limit"), 50), 500))
+    drive_root = request_drive_root(request)
+    rows = [effective_task_result(drive_root, row) for row in list_task_results(drive_root)]
+    rows = [row for row in rows if str(row.get("status") or "").lower() in _ACTIVE_STATUSES]
+    rows.sort(key=lambda item: str(item.get("ts") or ""), reverse=True)
+    tasks = [{key: row.get(key) for key in _ACTIVE_TASK_FIELDS} for row in rows[:limit]]
+    return JSONResponse({"tasks": tasks})
 
 
 async def api_task_get(request: Request) -> JSONResponse:
@@ -736,6 +758,7 @@ __all__ = [
     "api_task_cancel",
     "api_task_events",
     "api_task_get",
+    "api_tasks_active",
     "api_tasks_create",
     "api_tasks_list",
     "iter_task_events",

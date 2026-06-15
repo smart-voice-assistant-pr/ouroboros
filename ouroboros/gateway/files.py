@@ -866,6 +866,38 @@ async def api_chat_upload(request: Request) -> JSONResponse:
     })
 
 
+def _chat_upload_display_name(stored_name: str) -> str:
+    """Strip the ``{uuid_hex}_`` prefix that api_chat_upload prepends."""
+    prefix, sep, rest = stored_name.partition("_")
+    if sep and len(prefix) == 32 and all(c in "0123456789abcdef" for c in prefix):
+        return rest or stored_name
+    return stored_name
+
+
+async def api_chat_upload_list(request: Request) -> JSONResponse:
+    """List chat attachments stored in data/uploads/ with metadata."""
+    upload_dir = _data_dir() / "uploads"
+    files: list[dict[str, Any]] = []
+    if upload_dir.is_dir():
+        for entry in upload_dir.iterdir():
+            if not entry.is_file() or entry.name.startswith("."):
+                continue
+            try:
+                stat = entry.stat()
+            except OSError:
+                continue
+            display_name = _chat_upload_display_name(entry.name)
+            files.append({
+                "filename": entry.name,
+                "display_name": display_name,
+                "size": int(stat.st_size),
+                "mime": mimetypes.guess_type(display_name)[0] or "application/octet-stream",
+                "modified": int(stat.st_mtime),
+            })
+    files.sort(key=lambda item: item["modified"], reverse=True)
+    return JSONResponse(files)
+
+
 async def api_chat_upload_delete(request: Request) -> JSONResponse:
     """Delete a chat attachment from data/uploads/."""
     try:
