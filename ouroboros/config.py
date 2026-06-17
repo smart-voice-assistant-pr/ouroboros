@@ -209,6 +209,9 @@ SETTINGS_DEFAULTS = {
     "USE_LOCAL_CONSCIOUSNESS": False,
     "USE_LOCAL_FALLBACK": False,
     "OUROBOROS_FILE_BROWSER_DEFAULT": "",
+    "OUROBOROS_REQUEST_LOG_ENABLED": False,
+    "OUROBOROS_REQUEST_LOG_BODIES": False,
+    "OUROBOROS_REQUEST_LOG_MAX_BODY": 4096,
 }
 
 
@@ -1103,6 +1106,37 @@ def get_supervisor_liveness_deadline_sec(settings: Optional[dict] = None) -> int
     return max(0, parsed)
 
 
+def get_request_log_config() -> dict:
+    """Return the per-endpoint HTTP request-logging configuration.
+
+    Reads env first (so a live settings save takes effect without restart) and
+    falls back to ``SETTINGS_DEFAULTS``. ``max_body`` is the byte cap applied to
+    logged request/response bodies before a ``(truncated …)`` marker.
+    """
+
+    def _bool(key: str) -> bool:
+        raw = os.environ.get(key)
+        if raw is None or raw == "":
+            raw = SETTINGS_DEFAULTS.get(key)
+        if isinstance(raw, bool):
+            return raw
+        return str(raw or "").strip().lower() in {"1", "true", "yes", "on"}
+
+    try:
+        max_body = int(
+            os.environ.get("OUROBOROS_REQUEST_LOG_MAX_BODY")
+            or SETTINGS_DEFAULTS["OUROBOROS_REQUEST_LOG_MAX_BODY"]
+        )
+    except (TypeError, ValueError):
+        max_body = int(SETTINGS_DEFAULTS["OUROBOROS_REQUEST_LOG_MAX_BODY"])
+
+    return {
+        "enabled": _bool("OUROBOROS_REQUEST_LOG_ENABLED"),
+        "bodies": _bool("OUROBOROS_REQUEST_LOG_BODIES"),
+        "max_body": max(0, max_body),
+    }
+
+
 def apply_settings_to_env(settings: dict) -> None:
     """Push settings into environment variables for supervisor modules."""
     env_keys = [
@@ -1157,6 +1191,8 @@ def apply_settings_to_env(settings: dict) -> None:
         "LOCAL_MODEL_CHAT_FORMAT",
         "USE_LOCAL_MAIN", "USE_LOCAL_CODE", "USE_LOCAL_LIGHT", "USE_LOCAL_CONSCIOUSNESS", "USE_LOCAL_FALLBACK",
         "OUROBOROS_FILE_BROWSER_DEFAULT",
+        "OUROBOROS_REQUEST_LOG_ENABLED", "OUROBOROS_REQUEST_LOG_BODIES",
+        "OUROBOROS_REQUEST_LOG_MAX_BODY",
     ]
     for k in env_keys:
         val = settings.get(k)

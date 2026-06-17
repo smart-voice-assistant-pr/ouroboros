@@ -9,7 +9,7 @@ import pathlib
 import shutil
 from contextlib import suppress
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 log = logging.getLogger(__name__)
 
@@ -821,7 +821,7 @@ async def api_chat_upload(request: Request) -> JSONResponse:
     if not isinstance(upload, UploadFile):
         return JSONResponse({"ok": False, "error": "No valid file field"}, status_code=400)
 
-    raw_name = getattr(upload, "filename", "") or "upload"
+    raw_name = unquote(getattr(upload, "filename", "") or "upload")
     safe_base = os.path.basename(raw_name).replace(" ", "_")[:200] or "upload"
 
     # Unique stored names avoid repeated-upload conflicts.
@@ -867,11 +867,17 @@ async def api_chat_upload(request: Request) -> JSONResponse:
 
 
 def _chat_upload_display_name(stored_name: str) -> str:
-    """Strip the ``{uuid_hex}_`` prefix that api_chat_upload prepends."""
+    """Strip the ``{uuid_hex}_`` prefix and percent-decode the original name.
+
+    Older uploads were stored with percent-encoded names (e.g. ``%D0%91...``);
+    decoding here keeps existing files readable in the listing.
+    """
     prefix, sep, rest = stored_name.partition("_")
     if sep and len(prefix) == 32 and all(c in "0123456789abcdef" for c in prefix):
-        return rest or stored_name
-    return stored_name
+        base = rest or stored_name
+    else:
+        base = stored_name
+    return unquote(base)
 
 
 async def api_chat_upload_list(request: Request) -> JSONResponse:

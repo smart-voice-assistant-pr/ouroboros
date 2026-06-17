@@ -28,6 +28,7 @@ from ouroboros.server_auth import (
     get_network_auth_startup_warning,
     validate_network_auth_configuration,
 )
+from ouroboros.request_logging import RequestLoggingMiddleware, init_request_logger
 from ouroboros.server_entrypoint import find_free_port, parse_server_args, write_port_file
 from ouroboros.server_web import NoCacheStaticFiles, make_index_page, resolve_web_dir
 from ouroboros.gateway import collect_routes
@@ -70,6 +71,7 @@ else:
     )
     _file_handler.setFormatter(logging.Formatter(_LOG_FORMAT))
     logging.basicConfig(level=logging.INFO, format=_LOG_FORMAT, handlers=[_file_handler, logging.StreamHandler()])
+    init_request_logger(_log_dir)
 log = logging.getLogger("server")
 
 RESTART_EXIT_CODE = 42
@@ -1647,20 +1649,21 @@ async def lifespan(app):
             pass
 
 
-app = NetworkAuthGate(Starlette(routes=routes, lifespan=lifespan))
-app.app.state.drive_root = pathlib.Path(DATA_DIR)  # type: ignore[attr-defined]
-app.app.state.repo_dir = pathlib.Path(REPO_DIR)  # type: ignore[attr-defined]
-app.app.state.broadcast_ws_sync = broadcast_ws_sync  # type: ignore[attr-defined]
-app.app.state.app_start = APP_START  # type: ignore[attr-defined]
-app.app.state.supervisor_ready_event = _supervisor_ready  # type: ignore[attr-defined]
-app.app.state.get_supervisor_error = lambda: _supervisor_error  # type: ignore[attr-defined]
-app.app.state.describe_bg_consciousness_state = _describe_bg_consciousness_state  # type: ignore[attr-defined]
-app.app.state.request_restart = _request_restart_exit  # type: ignore[attr-defined]
-app.app.state.runtime_branch_defaults = _runtime_branch_defaults  # type: ignore[attr-defined]
-app.app.state.bind_host = _BIND_HOST  # type: ignore[attr-defined]
-app.app.state.port_file = PORT_FILE  # type: ignore[attr-defined]
-app.app.state.default_port = DEFAULT_PORT  # type: ignore[attr-defined]
-app.app.state.start_supervisor_if_needed = _start_supervisor_if_needed  # type: ignore[attr-defined]
+_starlette_app = Starlette(routes=routes, lifespan=lifespan)
+app = NetworkAuthGate(RequestLoggingMiddleware(_starlette_app))
+_starlette_app.state.drive_root = pathlib.Path(DATA_DIR)  # type: ignore[attr-defined]
+_starlette_app.state.repo_dir = pathlib.Path(REPO_DIR)  # type: ignore[attr-defined]
+_starlette_app.state.broadcast_ws_sync = broadcast_ws_sync  # type: ignore[attr-defined]
+_starlette_app.state.app_start = APP_START  # type: ignore[attr-defined]
+_starlette_app.state.supervisor_ready_event = _supervisor_ready  # type: ignore[attr-defined]
+_starlette_app.state.get_supervisor_error = lambda: _supervisor_error  # type: ignore[attr-defined]
+_starlette_app.state.describe_bg_consciousness_state = _describe_bg_consciousness_state  # type: ignore[attr-defined]
+_starlette_app.state.request_restart = _request_restart_exit  # type: ignore[attr-defined]
+_starlette_app.state.runtime_branch_defaults = _runtime_branch_defaults  # type: ignore[attr-defined]
+_starlette_app.state.bind_host = _BIND_HOST  # type: ignore[attr-defined]
+_starlette_app.state.port_file = PORT_FILE  # type: ignore[attr-defined]
+_starlette_app.state.default_port = DEFAULT_PORT  # type: ignore[attr-defined]
+_starlette_app.state.start_supervisor_if_needed = _start_supervisor_if_needed  # type: ignore[attr-defined]
 
 
 _ACTUAL_BOUND_PORT: Optional[int] = None
@@ -1741,7 +1744,7 @@ def main() -> int:
     args = parse_server_args(default_host, DEFAULT_PORT)
     global _BIND_HOST
     _BIND_HOST = args.host
-    app.app.state.bind_host = args.host  # type: ignore[attr-defined]
+    _starlette_app.state.bind_host = args.host  # type: ignore[attr-defined]
     auth_warning = get_network_auth_startup_warning(args.host)
     if auth_warning:
         log.warning(auth_warning)
